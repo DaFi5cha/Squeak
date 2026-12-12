@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build --build-system native -c release --product Squeak
+swift build --build-system native -c release --product Squeak -debug-info-format none
 app=".build/Squeak.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

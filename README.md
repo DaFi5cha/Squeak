@@ -62,8 +62,9 @@ plutil -extract SqueakRevision raw ~/Applications/Squeak.app/Contents/Info.plist
 codesign --verify --strict --verbose=2 ~/Applications/Squeak.app
 ```
 
-The tag pins source and scripts. Binary hashes can vary across toolchains
-and build directories. No certificate, administrator privileges, notarization,
+The tag pins source and scripts. Release builds omit debug records containing local paths
+and object file timestamps. Compare builds with the same toolchain and architecture.
+No certificate, administrator privileges, notarization,
 Gatekeeper changes or third-party Swift packages are needed for this local build.
 The app has no sandbox entitlement, network client, telemetry or update service.
 The build and install scripts never invoke the optional upstream certificate script.
