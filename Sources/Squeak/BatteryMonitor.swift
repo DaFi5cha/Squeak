@@ -13,7 +13,6 @@ final class BatteryMonitor: ObservableObject {
     // HID++ replies occasionally drop, so one missed scan doesn't mean the mouse is asleep.
     private var registry = DeviceRegistry(missesBeforeOffline: 2)
     private var scanning = false
-    private let hid = HIDPP()
     private let settings: AppSettings
     private var timer: Timer?
     private var cancellables = Set<AnyCancellable>()
@@ -21,9 +20,6 @@ final class BatteryMonitor: ObservableObject {
     init(settings: AppSettings) {
         self.settings = settings
 
-        // Set SQUEAK_DEBUG=1 to dump HID++ traffic + readings to stderr.
-        if ProcessInfo.processInfo.environment["SQUEAK_DEBUG"] != nil { hid.verbose = true }
-        hid.start()
         // The receiver can take a moment to enumerate, and devices may be asleep.
         // Retry quickly until we get a first reading, then settle into the slow poll.
         for delay in [1.5, 3.5, 6.0, 9.0] {
@@ -131,9 +127,8 @@ final class BatteryMonitor: ObservableObject {
         guard !scanning else { return }
         scanning = true
         status = "Reading…"
-        let hid = self.hid
         Task.detached {
-            let scan = hid.scanAll()
+            let scan = HIDPP.scan().readings
             await MainActor.run {
                 self.scanning = false
                 self.registry.merge(scan: scan, now: Date())
@@ -141,9 +136,6 @@ final class BatteryMonitor: ObservableObject {
                 self.primary = self.registry.primary(favouriteID: self.settings.favouriteDeviceID)
                 self.lastUpdated = Date()
                 self.status = self.devices.isEmpty ? "no devices found yet" : ""
-                if ProcessInfo.processInfo.environment["SQUEAK_DEBUG"] != nil {
-                    FileHandle.standardError.write(Data("APP SCAN: \(scan.count) device(s)\n".utf8))
-                }
             }
         }
     }
