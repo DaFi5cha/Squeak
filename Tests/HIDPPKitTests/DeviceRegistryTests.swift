@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import HIDPPKit
 
-final class DeviceRegistryTests: XCTestCase {
+struct DeviceRegistryTests {
     private let t0 = Date(timeIntervalSince1970: 1_000_000)
     private let t1 = Date(timeIntervalSince1970: 1_000_060)
 
@@ -11,112 +12,112 @@ final class DeviceRegistryTests: XCTestCase {
         DeviceReading(id: id, name: name, percent: pct, state: state, transport: transport)
     }
 
-    func testMergeAddsScannedDevicesAsOnline() {
+    @Test func testMergeAddsScannedDevicesAsOnline() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
-        XCTAssertEqual(reg.devices.count, 1)
+        #expect(reg.devices.count == 1)
         let d = reg.devices[0]
-        XCTAssertEqual(d.id, "U:1")
-        XCTAssertEqual(d.percent, 81)
-        XCTAssertTrue(d.isOnline)
-        XCTAssertEqual(d.lastSeen, t0)
+        #expect(d.id == "U:1")
+        #expect(d.percent == 81)
+        #expect(d.isOnline)
+        #expect(d.lastSeen == t0)
     }
 
-    func testMergeUpdatesExistingDevice() {
+    @Test func testMergeUpdatesExistingDevice() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [reading("U:1", "G502 X", 79, .charging)], now: t1)
-        XCTAssertEqual(reg.devices.count, 1)
-        XCTAssertEqual(reg.devices[0].percent, 79)
-        XCTAssertEqual(reg.devices[0].state, .charging)
-        XCTAssertEqual(reg.devices[0].lastSeen, t1)
-        XCTAssertTrue(reg.devices[0].isOnline)
+        #expect(reg.devices.count == 1)
+        #expect(reg.devices[0].percent == 79)
+        #expect(reg.devices[0].state == .charging)
+        #expect(reg.devices[0].lastSeen == t1)
+        #expect(reg.devices[0].isOnline)
     }
 
-    func testMissingDeviceGoesOfflineButKeepsLastKnown() {
+    @Test func testMissingDeviceGoesOfflineButKeepsLastKnown() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [], now: t1)
-        XCTAssertEqual(reg.devices.count, 1)
-        XCTAssertFalse(reg.devices[0].isOnline)
-        XCTAssertEqual(reg.devices[0].percent, 81)   // retained
-        XCTAssertEqual(reg.devices[0].lastSeen, t0)  // not refreshed
+        #expect(reg.devices.count == 1)
+        #expect(!reg.devices[0].isOnline)
+        #expect(reg.devices[0].percent == 81)   // retained
+        #expect(reg.devices[0].lastSeen == t0)  // not refreshed
     }
 
-    func testDeviceComesBackOnline() {
+    @Test func testDeviceComesBackOnline() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [], now: t1)
         reg.merge(scan: [reading("U:1", "G502 X", 60)], now: t1)
-        XCTAssertTrue(reg.devices[0].isOnline)
-        XCTAssertEqual(reg.devices[0].percent, 60)
+        #expect(reg.devices[0].isOnline)
+        #expect(reg.devices[0].percent == 60)
     }
 
-    func testSortedOnlineBeforeOfflineThenByName() {
+    @Test func testSortedOnlineBeforeOfflineThenByName() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:z", "Zeta", 50), reading("U:a", "Alpha", 50)], now: t0)
         reg.merge(scan: [reading("U:a", "Alpha", 50)], now: t1)  // Zeta now offline
         let order = reg.sorted.map(\.name)
-        XCTAssertEqual(order, ["Alpha", "Zeta"])  // online Alpha first, offline Zeta last
+        #expect(order == ["Alpha", "Zeta"])  // online Alpha first, offline Zeta last
     }
 
-    func testPrimaryFavouriteWinsEvenWhenOffline() {
+    @Test func testPrimaryFavouriteWinsEvenWhenOffline() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:1", "G502 X", 81), reading("U:2", "MX", 50)], now: t0)
         reg.merge(scan: [reading("U:2", "MX", 50)], now: t1)  // U:1 offline
-        XCTAssertEqual(reg.primary(favouriteID: "U:1")?.id, "U:1")
+        #expect(reg.primary(favouriteID: "U:1")?.id == "U:1")
     }
 
-    func testPrimaryFallsBackToFirstOnlineWhenNoFavourite() {
+    @Test func testPrimaryFallsBackToFirstOnlineWhenNoFavourite() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:1", "G502 X", 81), reading("U:2", "MX", 50)], now: t0)
         reg.merge(scan: [reading("U:2", "MX", 50)], now: t1)  // U:1 offline
-        XCTAssertEqual(reg.primary(favouriteID: nil)?.id, "U:2")  // first online
+        #expect(reg.primary(favouriteID: nil)?.id == "U:2")  // first online
     }
 
-    func testPrimaryFallsBackToFirstOnlineWhenFavouriteUnknown() {
+    @Test func testPrimaryFallsBackToFirstOnlineWhenFavouriteUnknown() {
         var reg = DeviceRegistry()
         reg.merge(scan: [reading("U:2", "MX", 50)], now: t0)
-        XCTAssertEqual(reg.primary(favouriteID: "U:gone")?.id, "U:2")
+        #expect(reg.primary(favouriteID: "U:gone")?.id == "U:2")
     }
 
-    func testPrimaryNilWhenEmpty() {
+    @Test func testPrimaryNilWhenEmpty() {
         let reg = DeviceRegistry()
-        XCTAssertNil(reg.primary(favouriteID: nil))
+        #expect(reg.primary(favouriteID: nil) == nil)
     }
 
-    func testOneMissStaysOnlineWhenTwoRequired() {
+    @Test func testOneMissStaysOnlineWhenTwoRequired() {
         var reg = DeviceRegistry(missesBeforeOffline: 2)
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [], now: t1)
-        XCTAssertTrue(reg.devices[0].isOnline)
-        XCTAssertEqual(reg.devices[0].percent, 81)
-        XCTAssertEqual(reg.devices[0].lastSeen, t0)
+        #expect(reg.devices[0].isOnline)
+        #expect(reg.devices[0].percent == 81)
+        #expect(reg.devices[0].lastSeen == t0)
     }
 
-    func testSecondConsecutiveMissGoesOffline() {
+    @Test func testSecondConsecutiveMissGoesOffline() {
         var reg = DeviceRegistry(missesBeforeOffline: 2)
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [], now: t1)
         reg.merge(scan: [], now: t1)
-        XCTAssertFalse(reg.devices[0].isOnline)
-        XCTAssertEqual(reg.devices[0].percent, 81)
+        #expect(!reg.devices[0].isOnline)
+        #expect(reg.devices[0].percent == 81)
     }
 
-    func testSeenDeviceResetsMissCount() {
+    @Test func testSeenDeviceResetsMissCount() {
         var reg = DeviceRegistry(missesBeforeOffline: 2)
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [], now: t1)
         reg.merge(scan: [reading("U:1", "G502 X", 80)], now: t1)
         reg.merge(scan: [], now: t1)
-        XCTAssertTrue(reg.devices[0].isOnline)
+        #expect(reg.devices[0].isOnline)
     }
 
-    func testMissesBeforeOfflineClampsToAtLeastOne() {
+    @Test func testMissesBeforeOfflineClampsToAtLeastOne() {
         var reg = DeviceRegistry(missesBeforeOffline: 0)
-        XCTAssertEqual(reg.missesBeforeOffline, 1)
+        #expect(reg.missesBeforeOffline == 1)
         reg.merge(scan: [reading("U:1", "G502 X", 81)], now: t0)
         reg.merge(scan: [], now: t1)
-        XCTAssertFalse(reg.devices[0].isOnline)
+        #expect(!reg.devices[0].isOnline)
     }
 }

@@ -72,3 +72,9 @@ Logitech devices connected over **Bluetooth** (e.g. an MX Master 3S on BLE) are 
 GPLv3. See [LICENSE](LICENSE).
 
 Copyright (C) 2026 [APKiwi](https://github.com/APKiwi)
+
+## Tests
+
+Run `Scripts/test.sh -c release` with Swift Testing.
+The Command Line Tools used for this fork include Swift Testing but lack XCTest.
+The native SwiftPM backend also works around a Swift 6.4 Swift Build initialization error.
