@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-# Remove the installed app. Also tears down the legacy launchd login agent if a previous
-# (pre-SMAppService) install left one behind. The modern SMAppService login item is pruned
-# by macOS once the app bundle is gone.
 set -euo pipefail
-LABEL="kiwi.ap.squeak"
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
-# Legacy cleanup: older installs registered a launchd agent. Harmless if absent.
-launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-rm -f "$PLIST"
+app="$HOME/Applications/Squeak.app"
+bundle="local.squeak.superstrike"
+if [[ -L "$app" || ( -e "$app" && "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" != "$bundle" ) ]]; then
+    echo "Refusing to remove an unrelated app or symbolic link at $app" >&2
+    exit 1
+fi
 
-pkill -f "Squeak.app/Contents/MacOS/Squeak" 2>/dev/null || true
-rm -rf "$HOME/Applications/Squeak.app"
-echo "Removed ~/Applications/Squeak.app (and any legacy login agent)."
-echo "If 'Launch at login' was on, the login item clears once the app is gone; you can"
-echo "also remove it under System Settings > General > Login Items."
+if [[ -d "$app" ]]; then
+    while read -r pid path; do
+        if [[ "$path" == "$app/Contents/MacOS/Squeak" ]]; then
+            kill -TERM "$pid"
+        fi
+    done < <(ps -U "$(id -un)" -o pid=,comm=)
+    rm -rf "$app"
+fi
+if [[ "${1:-}" != --update ]]; then
+    defaults delete "$bundle" 2>/dev/null || true
+    echo "Removed $app"
+fi

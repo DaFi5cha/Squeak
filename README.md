@@ -22,12 +22,58 @@ Open `~/Applications/Squeak.app` again to refresh or quit from a small window.
 USB changes and system wake trigger a fresh scan. Only one scan runs at a time.
 Polling pauses during system sleep.
 
-## Install
+## Connection policy
 
-    Scripts/install.sh
+`MousePresence` selects the SUPERSTRIKE by model name and prefers a USB cable
+over the wireless receiver. It requests a reading every 300 seconds while online
+and every 60 seconds when unreachable. A missing receiver clears its reading
+immediately. With the receiver present, the last level stays dim for two minutes
+from the first missed reply. A long system sleep expires an old reading.
+A separate IOKit observer reports USB attachment and removal without opening
+the input interfaces.
 
-Builds a release app, copies it to `~/Applications`, and launches it.
-Remove with `Scripts/uninstall.sh`.
+## Build and install
+
+Use macOS 14 or newer and Swift 6 with Swift Testing. This fork was built on
+Apple silicon with macOS 27.0.1, the macOS 27.0 SDK and Swift 6.4
+(`swiftlang-6.4.0.34.1`). The standalone Command Line Tools suffice.
+The scripts use the native SwiftPM backend because the default Swift Build
+backend failed to initialize here. Swift 6.4 warns that the native backend
+is deprecated. The test script supplies the path to the bundled Testing framework.
+
+```sh
+git clone --branch v1.0.0-custom https://github.com/DaFi5cha/Squeak.git
+cd Squeak
+git remote add upstream https://github.com/APKiwi/Squeak.git
+git remote set-url --push upstream DISABLED
+Scripts/test.sh -c release
+Scripts/install.sh
+```
+
+`Scripts/build_app.sh` alone builds and ad-hoc signs `.build/Squeak.app`.
+The installer builds, verifies, copies to `~/Applications/Squeak.app` and
+launches the copy. The app runs independently of the checkout. The signed
+property list records the Git revision and marks uncommitted builds with
+`-dirty`. Compare the first two outputs below for a clean installation.
+
+```sh
+git rev-parse HEAD
+plutil -extract SqueakRevision raw ~/Applications/Squeak.app/Contents/Info.plist
+codesign --verify --strict --verbose=2 ~/Applications/Squeak.app
+```
+
+The tag pins source and scripts. Binary hashes can vary across toolchains
+and build directories. No certificate, administrator privileges, notarization,
+Gatekeeper changes or third-party Swift packages are needed for this local build.
+The app has no sandbox entitlement, network client, telemetry or update service.
+The build and install scripts never invoke the optional upstream certificate script.
+
+## Uninstall
+
+If enabled, turn off **Bei Anmeldung starten** in the menu first. Run
+`Scripts/uninstall.sh` to stop the installed app and remove the bundle and its
+preferences. Without a checkout, quit Squeak and move `~/Applications/Squeak.app`
+to the Trash. The app installs no launch agent or daemon.
 
 ## USB battery queries
 
@@ -45,28 +91,11 @@ Each scan acquires fresh handles and closes them after use. A temporary IOKit
 registry reference distinguishes an attached receiver from a missing one.
 Squeak does not request unit IDs, persist hardware identifiers or dump raw reports.
 
-## Support
-
-[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/apkiwi)
-
 ## License
 
-GPLv3. See [LICENSE](LICENSE).
+GPLv3. See [LICENSE](LICENSE). The app bundle includes a copy.
+The complete modified source and build scripts are available in
+[this fork](https://github.com/DaFi5cha/Squeak).
 
 Copyright (C) 2026 [APKiwi](https://github.com/APKiwi)
-
-## Tests
-
-Run `Scripts/test.sh -c release` with Swift Testing.
-The Command Line Tools used for this fork include Swift Testing but lack XCTest.
-The native SwiftPM backend also works around a Swift 6.4 Swift Build initialization error.
-
-## Connection policy
-
-`MousePresence` selects the SUPERSTRIKE by model name and prefers a USB cable
-over the wireless receiver. It requests a reading every 300 seconds while online
-and every 60 seconds when unreachable. A missing receiver clears its reading
-immediately. With the receiver present, the last level stays dim for two minutes
-from the first missed reply. A long system sleep expires an old reading.
-A separate IOKit observer reports USB attachment and removal without opening
-the input interfaces.
+[Support the original author](https://ko-fi.com/apkiwi)

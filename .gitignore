@@ -8,3 +8,12 @@ docs/superpowers/
 .superpowers/
 .worktrees/
 .ledger/
+*.log
+*.dSYM/
+*.xcuserstate
+xcuserdata/
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
