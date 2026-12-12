@@ -51,3 +51,13 @@ Copyright (C) 2026 [APKiwi](https://github.com/APKiwi)
 Run `Scripts/test.sh -c release` with Swift Testing.
 The Command Line Tools used for this fork include Swift Testing but lack XCTest.
 The native SwiftPM backend also works around a Swift 6.4 Swift Build initialization error.
+
+## Connection policy
+
+`MousePresence` selects the SUPERSTRIKE by model name and prefers a USB cable
+over the wireless receiver. It requests a reading every 300 seconds while online
+and every 60 seconds when unreachable. A missing receiver clears its reading
+immediately. With the receiver present, the last level stays dim for two minutes
+from the first missed reply. A long system sleep expires an old reading.
+A separate IOKit observer reports USB attachment and removal without opening
+the input interfaces.

@@ -73,3 +73,38 @@ public struct DeviceRegistry {
         return order.first(where: { $0.isOnline }) ?? order.first
     }
 }
+
+public struct MousePresence {
+    public private(set) var mouse: RegisteredDevice?
+    public var pollSeconds: Int { mouse?.isOnline == true ? 300 : 60 }
+
+    private var registry = DeviceRegistry()
+    private var firstMiss: Date?
+
+    public init() {}
+
+    public mutating func update(_ scan: DeviceScan, now: Date) {
+        let matches = scan.readings.filter {
+            $0.name.localizedCaseInsensitiveContains("SUPERSTRIKE") && $0.percent != nil
+        }
+        let current = matches.first(where: { $0.transport == .usb }) ?? matches.first
+        if let current {
+            if mouse?.id != current.id { registry = DeviceRegistry() }
+            firstMiss = nil
+            registry.merge(scan: [current], now: now)
+        } else {
+            guard let mouse, scan.attached.contains(mouse.id) else {
+                self = MousePresence()
+                return
+            }
+            if firstMiss == nil { firstMiss = now }
+            let elapsed = now.timeIntervalSince(firstMiss ?? now)
+            if elapsed < 0 || elapsed >= 120 || now.timeIntervalSince(mouse.lastSeen) > 450 {
+                self = MousePresence()
+                return
+            }
+            registry.merge(scan: [], now: now)
+        }
+        mouse = registry.primary(favouriteID: nil)
+    }
+}
