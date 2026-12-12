@@ -23,7 +23,7 @@ struct BatteryMonitorTests {
         monitor.refresh()
         monitor.connectionChanged()
         monitor.connectionChanged()
-        try await Task.sleep(for: .seconds(1))
+        try await Task.sleep(for: .milliseconds(1300))
         #expect(await scans.count == 2)
         #expect(updates == 1)
         #expect(!monitor.scanning)
@@ -41,8 +41,20 @@ struct BatteryMonitorTests {
         #expect(await scans.count == 0)
         monitor.wake()
         monitor.connectionChanged()
-        try await Task.sleep(for: .seconds(1))
+        try await Task.sleep(for: .milliseconds(1300))
         #expect(await scans.count == 1)
+        monitor.sleep()
+    }
+
+    @Test func receiverThatEnumeratesBeforePairingGetsOneRetry() async throws {
+        let scans = Scans()
+        let monitor = BatteryMonitor {
+            _ = await scans.read()
+            return DeviceScan(attached: ["receiver"], readings: [])
+        }
+        monitor.connectionChanged()
+        try await Task.sleep(for: .seconds(5))
+        #expect(await scans.count == 2)
         monitor.sleep()
     }
 }

@@ -19,8 +19,9 @@ quit (**Squeak beenden**). Login launch is off by default and uses macOS
 An AppKit delegate owns the monitor independently of the visible status item.
 With no reachable mouse, Squeak runs without a menu or Dock icon.
 Open `~/Applications/Squeak.app` again to refresh or quit from a small window.
-USB changes and system wake trigger a fresh scan. Only one scan runs at a time.
-Polling pauses during system sleep.
+USB changes and system wake trigger a fresh scan. When a receiver has enumerated
+before the wireless link is ready, Squeak retries once after two seconds.
+Only one scan runs at a time. Polling pauses during system sleep.
 
 ## Connection policy
 

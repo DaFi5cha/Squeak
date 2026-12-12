@@ -8,6 +8,7 @@ final class BatteryMonitor: NSObject {
     private var timer: Task<Void, Never>?
     private var sleeping = false
     private var rescan = false
+    private var retryOnMiss = false
     private(set) var scanning = false
     private let scan: @Sendable () async -> DeviceScan
     var onChange: ((RegisteredDevice?) -> Void)?
@@ -40,10 +41,11 @@ final class BatteryMonitor: NSObject {
 
     func connectionChanged() {
         guard !sleeping else { return }
+        retryOnMiss = true
         if scanning {
             rescan = true
         } else {
-            schedule(after: .milliseconds(350))
+            schedule(after: .milliseconds(750))
         }
     }
 
@@ -72,7 +74,10 @@ final class BatteryMonitor: NSObject {
             }
             presence.update(result, now: Date())
             onChange?(presence.mouse)
-            schedule(after: .seconds(presence.pollSeconds))
+            // A LIGHTSPEED receiver can enumerate before its radio link is ready.
+            let retry = retryOnMiss && !result.attached.isEmpty && presence.mouse?.isOnline != true
+            retryOnMiss = false
+            schedule(after: .seconds(retry ? 2 : presence.pollSeconds))
         }
     }
 }
