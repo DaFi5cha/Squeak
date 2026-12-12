@@ -97,30 +97,10 @@ final class SqueakApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if item == nil { item = makeItem() }
         let button = item?.button
         button?.title = " \(percent)%"
-        button?.image = Self.icon(percent: percent, charging: mouse.isOnline && mouse.state == .charging)
+        button?.image = .mouseBattery(percent: percent, charging: mouse.isOnline && mouse.state == .charging)
         button?.alphaValue = mouse.isOnline ? 1 : 0.55
         button?.toolTip = summary.stringValue
         button?.setAccessibilityLabel(summary.stringValue)
-    }
-
-    private static func icon(percent: Int, charging: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: charging ? 32 : 22, height: 16), flipped: false) { _ in
-            NSColor.black.set()
-            NSBezierPath(roundedRect: NSRect(x: 0.5, y: 2.5, width: 18, height: 11),
-                         xRadius: 2.5, yRadius: 2.5).stroke()
-            NSBezierPath(roundedRect: NSRect(x: 20, y: 6, width: 1.5, height: 4),
-                         xRadius: 0.7, yRadius: 0.7).fill()
-            let width = max(1, 15 * CGFloat(percent) / 100)
-            NSBezierPath(roundedRect: NSRect(x: 2, y: 4, width: width, height: 8),
-                         xRadius: 1, yRadius: 1).fill()
-            if charging {
-                NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil)?
-                    .draw(in: NSRect(x: 23, y: 1, width: 9, height: 14))
-            }
-            return true
-        }
-        image.isTemplate = true
-        return image
     }
 
     @objc private func refresh() { monitor.refresh() }

@@ -10,7 +10,11 @@ and GPLv3 license apply. Review upstream changes before integrating them.
 
 ## Using Squeak
 
-The battery fills in proportion to the charge. A bolt indicates active charging.
+The menu bar shows a mouse silhouette and the battery percentage. The mouse
+fills from the bottom up, with a clear gap around the scroll wheel even at
+100%. A bolt appears beside the mouse during active charging. AppKit adapts
+the monochrome icon to light and dark menu bars.
+
 Click the percentage to see the last reading and time, refresh manually
 (**Jetzt aktualisieren**), toggle login launch (**Bei Anmeldung starten**) or
 quit (**Squeak beenden**). Login launch is off by default and uses macOS
@@ -43,7 +47,7 @@ backend failed to initialize here. Swift 6.4 warns that the native backend
 is deprecated. The test script supplies the path to the bundled Testing framework.
 
 ```sh
-git clone --branch v1.0.0-custom https://github.com/DaFi5cha/Squeak.git
+git clone --branch v1.0.1-custom https://github.com/DaFi5cha/Squeak.git
 cd Squeak
 git remote add upstream https://github.com/APKiwi/Squeak.git
 git remote set-url --push upstream DISABLED
