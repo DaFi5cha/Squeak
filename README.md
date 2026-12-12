@@ -2,22 +2,32 @@
 
 <img src="docs/icon.png" width="96" align="right" alt="Squeak icon">
 
-Menu-bar battery readout for Logitech wireless devices on macOS, without G Hub.
-Talks HID++ to Logitech receivers directly via IOKit. No G Hub, no Options+, no daemon.
+A native macOS menu bar battery indicator for the Logitech PRO X2 SUPERSTRIKE.
+This fork of [APKiwi/Squeak](https://github.com/APKiwi/Squeak) starts at
+`af8aaa87274cd734b2cde098c727e1d342ba8d43`. Modified 2026-12-12 for automatic
+visibility, read-only USB queries and local installation. The original copyright
+and GPLv3 license apply. Review upstream changes before integrating them.
 
-Lists the first responding device on each matching USB interface, each with its battery `%` and charge state. Click one in the dropdown to favourite it as the menu-bar primary: its level shows as the icon (with a bolt when charging), and stays as a dimmed last-known reading while it's asleep or disconnected.
+## Using Squeak
 
-![Squeak in the menu bar](docs/menu-bar.png)
+The battery fills in proportion to the charge. A bolt indicates active charging.
+Click the percentage to see the last reading and time, refresh manually
+(**Jetzt aktualisieren**), toggle login launch (**Bei Anmeldung starten**) or
+quit (**Squeak beenden**). Login launch is off by default and uses macOS
+`SMAppService`. No separate service or saved device preference is needed.
+
+An AppKit delegate owns the monitor independently of the visible status item.
+With no reachable mouse, Squeak runs without a menu or Dock icon.
+Open `~/Applications/Squeak.app` again to refresh or quit from a small window.
+USB changes and system wake trigger a fresh scan. Only one scan runs at a time.
+Polling pauses during system sleep.
 
 ## Install
 
     Scripts/install.sh
 
-Builds a release `.app`, copies it to `~/Applications`, and launches it. Re-run to update. Remove with `Scripts/uninstall.sh`.
-
-Launch-at-login is off by default. Turn it on (and choose whether the percentage shows in the menu bar, plus how often the battery is polled) from the app's Settings window: click the menu-bar item and choose "Settings...".
-
-The app is ad-hoc signed, so if Gatekeeper objects, right-click the app in `~/Applications` and choose Open once. No special permissions needed (reading battery over HID++ isn't Input Monitoring).
+Builds a release app, copies it to `~/Applications`, and launches it.
+Remove with `Scripts/uninstall.sh`.
 
 ## USB battery queries
 
@@ -34,7 +44,6 @@ A transient BUSY acknowledgement can precede the actual reply.
 Each scan acquires fresh handles and closes them after use. A temporary IOKit
 registry reference distinguishes an attached receiver from a missing one.
 Squeak does not request unit IDs, persist hardware identifiers or dump raw reports.
-The favourite applies only during the current session.
 
 ## Support
 

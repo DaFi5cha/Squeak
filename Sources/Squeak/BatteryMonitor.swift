@@ -1,142 +1,78 @@
-import Foundation
-import Combine
 import AppKit
 import HIDPPKit
 
 @MainActor
-final class BatteryMonitor: ObservableObject {
-    @Published var devices: [RegisteredDevice] = []
-    @Published var primary: RegisteredDevice?
-    @Published var status = "Starting…"
-    @Published var lastUpdated: Date?
+final class BatteryMonitor: NSObject {
+    private var presence = MousePresence()
+    private var watcher: ReceiverWatcher?
+    private var timer: Task<Void, Never>?
+    private var sleeping = false
+    private var rescan = false
+    private(set) var scanning = false
+    private let scan: @Sendable () async -> DeviceScan
+    var onChange: ((RegisteredDevice?) -> Void)?
 
-    // HID++ replies occasionally drop, so one missed scan doesn't mean the mouse is asleep.
-    private var registry = DeviceRegistry(missesBeforeOffline: 2)
-    private var scanning = false
-    private let settings: AppSettings
-    private var timer: Timer?
-    private var cancellables = Set<AnyCancellable>()
+    init(scan: @escaping @Sendable () async -> DeviceScan = {
+        await Task.detached(priority: .utility) { HIDPP.scan() }.value
+    }) {
+        self.scan = scan
+    }
 
-    init(settings: AppSettings) {
-        self.settings = settings
-
-        // The receiver can take a moment to enumerate, and devices may be asleep.
-        // Retry quickly until we get a first reading, then settle into the slow poll.
-        for delay in [1.5, 3.5, 6.0, 9.0] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.devices.isEmpty else { return }
-                self.refresh()
-            }
+    func start() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
+        center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
+        watcher = ReceiverWatcher { [weak self] in
+            Task { @MainActor in self?.connectionChanged() }
         }
-
-        scheduleTimer(seconds: settings.pollIntervalSeconds)
-        // Reschedule whenever the user changes the interval in Settings. dropFirst skips
-        // the value we just scheduled with above.
-        settings.$pollIntervalSeconds
-            .dropFirst()
-            .sink { [weak self] seconds in self?.scheduleTimer(seconds: seconds) }
-            .store(in: &cancellables)
-
-        // Recompute the menu-bar primary immediately when the favourite changes, so clicking
-        // a device in the list updates the bar without waiting for the next poll.
-        settings.$favouriteDeviceID
-            .sink { [weak self] favID in
-                guard let self else { return }
-                self.primary = self.registry.primary(favouriteID: favID)
-            }
-            .store(in: &cancellables)
+        connectionChanged()
     }
 
-    private func scheduleTimer(seconds: Int) {
-        timer?.invalidate()
-        let interval = TimeInterval(max(1, seconds))
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
-        }
+    @objc func sleep() {
+        sleeping = true
+        timer?.cancel()
     }
 
-    var menuTitle: String {
-        guard let p = primary, let pct = p.percent else { return "—" }
-        return "\(pct)%"
+    @objc func wake() {
+        sleeping = false
+        connectionChanged()
     }
 
-    private var levelSymbol: String {
-        switch primary?.percent ?? 0 {
-        case 0:        return "battery.0"
-        case 1..<25:   return "battery.25"
-        case 25..<50:  return "battery.50"
-        case 50..<75:  return "battery.75"
-        default:       return "battery.100"
-        }
-    }
-
-    var stateText: String {
-        guard let state = primary?.state else { return "" }
-        switch state {
-        case .discharging: return "On battery"
-        case .charging:    return "Charging"
-        case .full:        return "Full (plugged in)"
-        case .unknown:     return ""
-        }
-    }
-
-    /// Menu-bar icon for the `primary` device: the level-appropriate battery, a bolt composited
-    /// on top when on power, and the whole thing drawn dim when the primary's reading is stale
-    /// (device offline / asleep) so the last-known level stays visible but clearly not live.
-    var barImage: NSImage {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
-        let battery = NSImage(systemSymbolName: levelSymbol, accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg) ?? NSImage()
-
-        let onPower = primary?.state.isOnPower ?? false
-        let base: NSImage
-        if onPower {
-            let boltCfg = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
-            let bolt = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil)?
-                .withSymbolConfiguration(boltCfg) ?? NSImage()
-            let size = battery.size
-            let composed = NSImage(size: size)
-            composed.lockFocus()
-            battery.draw(in: NSRect(origin: .zero, size: size))
-            let b = bolt.size
-            bolt.draw(in: NSRect(x: (size.width - b.width) / 2, y: (size.height - b.height) / 2,
-                                 width: b.width, height: b.height))
-            composed.unlockFocus()
-            base = composed
+    func connectionChanged() {
+        guard !sleeping else { return }
+        if scanning {
+            rescan = true
         } else {
-            base = battery
+            schedule(after: .milliseconds(350))
         }
+    }
 
-        let online = primary?.isOnline ?? false
-        let result: NSImage
-        if online || primary == nil {
-            result = base
-        } else {
-            let dimmed = NSImage(size: base.size)
-            dimmed.lockFocus()
-            base.draw(at: .zero, from: .zero, operation: .sourceOver, fraction: 0.4)
-            dimmed.unlockFocus()
-            result = dimmed
+    private func schedule(after delay: Duration) {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.refresh()
         }
-        result.isTemplate = true
-        return result
     }
 
     func refresh() {
-        // Dropped rather than queued behind HIDPP's lock: the scan in progress is just as fresh.
-        guard !scanning else { return }
+        guard !scanning, !sleeping else { return }
+        timer?.cancel()
         scanning = true
-        status = "Reading…"
-        Task.detached {
-            let scan = HIDPP.scan().readings
-            await MainActor.run {
-                self.scanning = false
-                self.registry.merge(scan: scan, now: Date())
-                self.devices = self.registry.sorted
-                self.primary = self.registry.primary(favouriteID: self.settings.favouriteDeviceID)
-                self.lastUpdated = Date()
-                self.status = self.devices.isEmpty ? "no devices found yet" : ""
+        rescan = false
+        Task {
+            let result = await scan()
+            scanning = false
+            guard !sleeping else { return }
+            // USB changes invalidate an in-flight reply. Coalesce them into one fresh scan.
+            guard !rescan else {
+                connectionChanged()
+                return
             }
+            presence.update(result, now: Date())
+            onChange?(presence.mouse)
+            schedule(after: .seconds(presence.pollSeconds))
         }
     }
 }

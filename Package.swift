@@ -14,7 +14,6 @@ let package = Package(
             dependencies: ["HIDPPKit"],
             path: "Sources/Squeak"
         ),
-        // Plain CLI for debugging the HID++ layer without the SwiftUI launch path.
         .executableTarget(
             name: "squeakprobe",
             dependencies: ["HIDPPKit"],
@@ -24,6 +23,10 @@ let package = Package(
             name: "HIDPPKitTests",
             dependencies: ["HIDPPKit"],
             path: "Tests/HIDPPKitTests"
+        ),
+        .testTarget(
+            name: "SqueakTests",
+            dependencies: ["Squeak", "HIDPPKit"]
         ),
     ]
 )
